@@ -14,3 +14,13 @@ services:
         sync: false
       - key: OPENAI_API_KEY
         sync: false
+      # Study data. Set to the Render Postgres "Internal Database URL".
+      # Without it the study saves to a local SQLite file that Render wipes on redeploy.
+      - key: DATABASE_URL
+        sync: false
+      # Prolific completion code, so finishing the study returns people to Prolific.
+      - key: PROLIFIC_COMPLETION_CODE
+        sync: false
+      # Any long random string; needed to download answers at /api/admin/export?token=...
+      - key: ADMIN_TOKEN
+        sync: false

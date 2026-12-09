@@ -25,6 +25,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 
 from .defenses import BUNDLES, playbook_matrix
+from .study.routes import router as study_router
 
 from .llm import active_backend
 from .orchestrator import run_batch
@@ -35,6 +36,7 @@ from .persona_generator import from_public_profile
 from .models import PersonaCase
 
 app = FastAPI(title="Darwinistic Cybersecurity — Workflow Simulator")
+app.include_router(study_router)
 
 _STATIC = Path(__file__).parent / "static"
 _ROOT = Path(__file__).parent.parent
@@ -128,3 +130,21 @@ def curve() -> FileResponse:
 @app.get("/")
 def dashboard() -> FileResponse:
     return FileResponse(_STATIC / "dashboard.html")
+
+
+@app.get("/study")
+def study_page() -> FileResponse:
+    """The participant facing study (Prolific links point here)."""
+    return FileResponse(_STATIC / "study.html")
+
+
+@app.get("/evidence")
+def evidence_page() -> FileResponse:
+    """Every number the study uses, with its source."""
+    return FileResponse(_STATIC / "evidence.html")
+
+
+@app.get("/audit")
+def audit_page() -> FileResponse:
+    """Every logged step behind one participant's report."""
+    return FileResponse(_STATIC / "audit.html")

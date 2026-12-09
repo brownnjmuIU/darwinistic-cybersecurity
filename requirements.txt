@@ -4,3 +4,5 @@ pydantic>=2.9
 faker>=30
 # Routes the agents' reasoning through an OpenAI-compatible model such as IU REALLMS.
 litellm>=1.108,<1.109
+sqlalchemy>=2.0
+psycopg2-binary>=2.9

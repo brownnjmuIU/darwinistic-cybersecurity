@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Evidence behind the study</title>
+<style>
+  :root{--bg:#f6f7f9;--panel:#fff;--line:#dfe3e8;--ink:#1d2329;--muted:#5f6b77;--accent:#2f6fde;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5}
+  .wrap{max-width:1040px;margin:0 auto;padding:28px 18px 60px}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:16px}
+  h1{font-size:22px;margin:0 0 6px} h2{font-size:17px;margin:0 0 10px}
+  .muted{color:var(--muted);font-size:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  .tag{display:inline-block;font-size:11px;border-radius:999px;padding:2px 8px;white-space:nowrap}
+  .yes{background:#e3f4ec;color:#1f6b4d} .no{background:#eef1f5;color:#5f6b77} .as{background:#fdf0dc;color:#8a5300}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="box">
+    <h1>The evidence behind the study</h1>
+    <p class="muted">The system works in three stages. <b>Input:</b> every number below comes from a published study or is
+      clearly labeled as our assumption; no AI model creates any data. <b>Throughput:</b> a simple risk formula and a
+      learning agent use these numbers, and an AI model may explain the reasoning. <b>Output:</b> each result traces
+      back to the numbers here; the AI model may only reword it.</p>
+    <p class="muted"><a href="/study">Take the study</a> · <a href="/">Simulator dashboard</a></p>
+  </div>
+  <div class="box"><h2>Every number the system uses</h2><div id="params">Loading…</div></div>
+  <div class="box"><h2>The situation cards</h2><p class="muted" id="about"></p><div id="cards"></div></div>
+</div>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const show = v => typeof v === 'object' ? esc(JSON.stringify(v).replace(/[{}"\[\]]/g,' ').replace(/\s+/g,' ').trim()) : esc(v);
+fetch('/api/evidence').then(r => r.json()).then(d => {
+  document.getElementById('params').innerHTML = `<table><tr><th>What it is</th><th>Value</th><th>Source</th>
+    <th>Study</th><th>In the score?</th></tr>${d.registry.parameters.map(p => `<tr>
+    <td>${esc(p.label)}${p.note ? `<div class="muted" style="font-size:12px">${esc(p.note)}</div>` : ''}</td>
+    <td>${show(p.value)}</td><td>${esc(p.source)}</td><td>${esc(p.sample)}</td>
+    <td>${p.kind === 'assumption' ? '<span class="tag as">our assumption</span>' :
+         p.used_in_score ? '<span class="tag yes">used</span>' : '<span class="tag no">shown only</span>'}</td></tr>`).join('')}</table>`;
+  document.getElementById('about').textContent = d.about_cards;
+  document.getElementById('cards').innerHTML = `<table><tr><th>Card</th><th>Part</th><th>Scam?</th><th>Tactic</th>
+    <th>Sender</th><th>App</th><th>Situation</th></tr>${d.cards.map(c => `<tr><td>${c.id}</td>
+    <td>${c.set === 'pre' ? '1' : '2'}</td><td>${c.is_phish ? 'Yes' : 'No'}</td>
+    <td>${c.technique ? esc(d.techniques[c.technique]) : ''}</td><td>${c.sender}</td><td>${c.channel}</td>
+    <td>${esc(c.situation)}</td></tr>`).join('')}</table>`;
+});
+</script>
+</body>
+</html>
