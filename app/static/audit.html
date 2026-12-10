@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Every step behind a report</title>
+<style>
+  :root{--bg:#f6f7f9;--panel:#fff;--line:#dfe3e8;--ink:#1d2329;--muted:#5f6b77;--accent:#2f6fde;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 18px 60px}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:12px}
+  h1{font-size:22px;margin:0 0 6px} .muted{color:var(--muted);font-size:14px}
+  .stage{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;border-radius:999px;padding:2px 9px;margin-right:8px}
+  .input{background:#e9f0fd;color:#2456ad} .throughput{background:#f2eafd;color:#6a3fb0} .output{background:#e3f4ec;color:#1f6b4d}
+  pre{white-space:pre-wrap;word-break:break-word;background:#f6f7f9;border-radius:8px;padding:10px;font-size:12px;margin:8px 0 0;max-height:320px;overflow:auto}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="box"><h1>Every step behind this report</h1>
+    <p class="muted">In order, everything the system did for one participant: what came in (input), how it reasoned and
+      learned (throughput), and what it reported (output). Any AI model call is shown with its exact prompt and reply.
+      <a href="/evidence">Evidence page</a></p></div>
+  <div id="log">Loading…</div>
+</div>
+<script>
+const sid = new URLSearchParams(location.search).get('sid');
+const NAMES = {session_started:"Session started", profile:"Profile answers", starting_risk:"Starting risk calculated",
+  literature_priors:"Starting beliefs from the research", llm_reasoning:"AI model explained the reasoning",
+  rl_choice:"Learning agent chose the next tactic to test", rl_update:"Learning agent updated from an answer",
+  report_feedback:"Midway report produced", report_final:"Final report produced"};
+fetch('/api/study/audit?sid=' + encodeURIComponent(sid || '')).then(r => r.ok ? r.json() : Promise.reject())
+  .then(rows => {
+    document.getElementById('log').innerHTML = rows.map((e, i) => `<div class="box">
+      <span class="stage ${e.stage}">${e.stage}</span><b>${i + 1}. ${NAMES[e.step] || e.step}</b>
+      <span class="muted"> · ${new Date(e.created_at).toLocaleTimeString()}</span>
+      <pre>${JSON.stringify(e.data, null, 2).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}</pre></div>`).join('');
+  }).catch(() => { document.getElementById('log').textContent = 'No session found for this link.'; });
+</script>
+</body>
+</html>

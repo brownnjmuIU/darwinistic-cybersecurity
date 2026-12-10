@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spot the Scam: a short study</title>
+<style>
+  :root{--bg:#f6f7f9;--panel:#fff;--line:#dfe3e8;--ink:#1d2329;--muted:#5f6b77;
+    --accent:#2f6fde;--ok:#1f8a63;--bad:#c4413b;--warn:#b26b00;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.55}
+  .wrap{max-width:680px;margin:0 auto;padding:28px 18px 60px}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 22px;margin-bottom:16px}
+  h1{font-size:22px;margin:0 0 6px} h2{font-size:18px;margin:0 0 10px} h3{font-size:15px;margin:18px 0 8px}
+  p{margin:0 0 10px} .muted{color:var(--muted);font-size:14px}
+  label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+  select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff}
+  .scale{display:flex;gap:6px} .scale button{flex:1}
+  button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:11px 18px;font-size:15px;font-weight:600;cursor:pointer}
+  button.ghost{background:#eef1f5;color:var(--ink)} button.sel{outline:3px solid var(--accent);outline-offset:1px}
+  button:disabled{opacity:.45;cursor:default}
+  .row{display:flex;gap:10px;margin-top:16px} .row button{flex:1}
+  .chan{display:inline-block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+    color:var(--accent);background:#e9f0fd;border-radius:999px;padding:3px 10px;margin-bottom:10px}
+  .situation{font-size:17px}
+  .bar{height:6px;background:#e7ebf0;border-radius:6px;overflow:hidden;margin-bottom:14px}
+  .bar span{display:block;height:100%;background:var(--accent)}
+  input[type=range]{width:100%}
+  .err{color:var(--bad);font-size:13px;margin-top:8px;min-height:18px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px}
+  th,td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600} td.n{text-align:right;white-space:nowrap}
+  .level{font-size:26px;font-weight:800;text-transform:capitalize}
+  .level.low{color:var(--ok)} .level.moderate{color:var(--warn)} .level.high{color:var(--bad)}
+  .src{color:var(--muted);font-size:12px}
+  .pill{display:inline-block;background:#f1f3f6;border-radius:999px;padding:3px 10px;font-size:13px;margin:2px 4px 2px 0}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const app = document.getElementById('app');
+let sid = null, card = null, shownAt = 0, pick = null;
+const NAMES = {liking:"Seems friendly or similar to you", reciprocity:"Gives something first, then asks",
+  social_proof:"Says everyone else already did it", consistency:"Reminds you of something you agreed to",
+  authority:"Claims to be someone in charge", scarcity:"Says time or spots are running out"};
+const pct = x => x == null ? "n/a" : Math.round(x*100) + "%";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function api(path, body){
+  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json"},
+                                      body: JSON.stringify(body)} : {});
+  if(!r.ok) throw new Error((await r.json().catch(()=>({}))).detail || r.statusText);
+  return r.json();
+}
+
+function consent(){
+  app.innerHTML = `<div class="box">
+    <h1>Spot the Scam</h1>
+    <p class="muted">A research study at Indiana University. About 10 minutes.</p>
+    <p>You will read 24 short descriptions of messages, like emails or texts, and decide whether each one looks
+      <b>safe</b> or <b>suspicious</b>. Some are scams and some are normal. Nothing you see is a real message,
+      and you will never be asked to click anything outside this page.</p>
+    <p>We first ask a few questions about you, such as your type of job and any security training you have had.
+      We do not ask for your name, email or any account details. Your answers are stored with your
+      Prolific ID only, so we can pay you.</p>
+    <p>At the end you get a personal report on which scam tactics are most likely to work on you.</p>
+    <p class="muted">Taking part is voluntary and you may stop at any time.</p>
+    <div class="row"><button id="go">I agree, start</button></div>
+    <div class="err" id="err"></div></div>`;
+  document.getElementById('go').onclick = async () => {
+    try{
+      const r = await api('/api/study/start', {prolific_pid:q.get('PROLIFIC_PID'),
+        study_id:q.get('STUDY_ID'), session_id:q.get('SESSION_ID')});
+      sid = r.sid; profileForm();
+    }catch(e){ document.getElementById('err').textContent = e.message; }
+  };
+}
+
+function scale(name, low, high){
+  return `<label>${name}</label><div class="scale" data-k="${name}">${[1,2,3,4,5].map(n =>
+    `<button type="button" class="ghost" data-v="${n}">${n}</button>`).join('')}</div>
+    <div class="src" style="display:flex;justify-content:space-between"><span>${low}</span><span>${high}</span></div>`;
+}
+
+function profileForm(){
+  app.innerHTML = `<div class="box"><h2>About you</h2>
+    <label>What kind of work do you do?</label>
+    <select id="role"><option value="">Choose one</option>${["Finance or accounting","Office or administration",
+      "Technology","Sales or marketing","Healthcare","Education","Student","Other"].map(x=>`<option>${x}</option>`).join('')}</select>
+    <label>Do you work in banking, finance or insurance?</label>
+    <select id="industry"><option value="">Choose one</option><option value="finance">Yes</option><option value="other">No</option></select>
+    <label>How much information about you is public online (social media, job sites)?</label>
+    <select id="public_info"><option value="">Choose one</option><option value="low">Very little</option>
+      <option value="medium">Some</option><option value="high">A lot</option></select>
+    <label>What security training have you had?</label>
+    <select id="training"><option value="">Choose one</option><option value="none">None</option>
+      <option value="email_or_annual">Emails or a yearly course</option>
+      <option value="embedded">Practice tests with feedback right after a mistake</option>
+      <option value="game">A training game</option>
+      <option value="mindfulness">Training on slowing down and checking each message</option></select>
+    <label>Do you use a browser or email tool that warns you about scams?</label>
+    <select id="warning_tool"><option value="">Choose one</option><option value="yes">Yes</option>
+      <option value="no">No</option><option value="not_sure">Not sure</option></select>
+    ${scale("How curious are you about unexpected messages?","Not at all","Very")}
+    ${scale("How comfortable are you taking risks online?","Not at all","Very")}
+    ${scale("How confident are you at spotting scams?","Not at all","Very")}
+    <div class="row"><button id="go">Continue</button></div><div class="err" id="err"></div></div>`;
+  const vals = {};
+  document.querySelectorAll('.scale').forEach(s => s.querySelectorAll('button').forEach(b => b.onclick = () => {
+    s.querySelectorAll('button').forEach(x => x.classList.remove('sel')); b.classList.add('sel');
+    vals[s.dataset.k] = +b.dataset.v; document.getElementById('err').textContent = '';
+  }));
+  document.querySelectorAll('select').forEach(s => s.onchange = () => document.getElementById('err').textContent = '');
+  document.getElementById('go').onclick = async () => {
+    const g = id => document.getElementById(id).value;
+    const p = {role:g('role'), industry:g('industry'), public_info:g('public_info'), training:g('training'),
+      warning_tool:g('warning_tool'), curiosity:vals["How curious are you about unexpected messages?"],
+      risk_taking:vals["How comfortable are you taking risks online?"],
+      confidence:vals["How confident are you at spotting scams?"]};
+    if(Object.values(p).some(x => x === '' || x === undefined)){
+      document.getElementById('err').textContent = 'Please answer every question.'; return; }
+    try{ await api('/api/study/profile', {sid, profile:p}); intro('pre'); }
+    catch(e){ document.getElementById('err').textContent = e.message; }
+  };
+}
+
+function intro(phase){
+  app.innerHTML = `<div class="box"><h2>${phase==='pre' ? 'Part 1 of 2' : 'Part 2 of 2'}</h2>
+    <p>You will see 12 short situations. For each one, decide if it looks <b>safe</b> or <b>suspicious</b>,
+      then say how sure you are. Answer as you would in daily life.</p>
+    <div class="row"><button id="go">Start</button></div></div>`;
+  document.getElementById('go').onclick = next;
+}
+
+async function next(){
+  const n = await api('/api/study/next?sid=' + sid);
+  if(n.phase === 'feedback') return feedback();
+  if(n.phase === 'done') return final();
+  card = n; pick = null; shownAt = performance.now();
+  app.innerHTML = `<div class="box">
+    <div class="bar"><span style="width:${100*(n.position-1)/n.total}%"></span></div>
+    <div class="muted">${n.phase==='pre'?'Part 1':'Part 2'} · ${n.position} of ${n.total}</div><br>
+    <span class="chan">${esc(n.card.channel)}</span>
+    <p class="situation">${esc(n.card.situation)}</p>
+    <div class="row"><button class="ghost" data-a="safe">Looks safe</button>
+      <button class="ghost" data-a="suspicious">Looks suspicious</button></div>
+    <label>How sure are you? <span id="cv">75%</span></label>
+    <input type="range" id="conf" min="50" max="100" step="5" value="75">
+    <div class="src" style="display:flex;justify-content:space-between"><span>Just guessing</span><span>Completely sure</span></div>
+    <div class="row"><button id="go" disabled>Next</button></div><div class="err" id="err"></div></div>`;
+  const rt = {v:null};
+  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-a]').forEach(x => x.classList.remove('sel')); b.classList.add('sel');
+    pick = b.dataset.a; rt.v = Math.round(performance.now() - shownAt);
+    document.getElementById('go').disabled = false; document.getElementById('err').textContent = '';
+  });
+  const conf = document.getElementById('conf');
+  conf.oninput = () => document.getElementById('cv').textContent = conf.value + '%';
+  document.getElementById('go').onclick = async () => {
+    if(!pick){ document.getElementById('err').textContent = 'Choose safe or suspicious first.'; return; }
+    document.getElementById('go').disabled = true;
+    try{ await api('/api/study/answer', {sid, card_id:n.card.id, answer:pick, confidence:+conf.value, rt_ms:rt.v}); next(); }
+    catch(e){ document.getElementById('err').textContent = e.message; document.getElementById('go').disabled = false; }
+  };
+}
+
+function reportHtml(r){
+  const t = r.techniques.slice().sort((a,b) => b.you - a.you);
+  const s = r.starting_risk;
+  return `
+    <h3>Your result</h3>
+    <div class="level ${r.level}">${r.level} risk</div>
+    <p class="muted">Estimated chance a scam using one of these tactics would fool you: ${pct(r.estimated_chance)}.
+      Low means below ${pct(r.level_rule.low_below)}, high means ${pct(r.level_rule.high_from)} or more.</p>
+    <p>${esc(r.interpretation)}</p>
+    <h3>The tactics most likely to work on you</h3>
+    ${r.weak_spots.map(w => `<span class="pill"><b>${esc(NAMES[w.technique]||w.technique)}</b> · ${pct(w.chance)}${w.tested ? '' : ' (research estimate, not tested on you yet)'}</span>`).join('')}
+    <h3>Why: research versus your own answers</h3>
+    <p class="muted">${esc(r.how_much_is_you)}</p>
+    <table><tr><th>Tactic</th><th class="n">Research said</th><th class="n">All participants</th><th class="n">You</th><th class="n">Your cards</th></tr>
+    ${t.map(x => `<tr><td>${esc(NAMES[x.technique]||x.technique)}</td><td class="n">${pct(x.literature)}</td>
+      <td class="n">${pct(x.all_participants)}</td><td class="n"><b>${pct(x.you)}</b></td>
+      <td class="n">${x.your_fooled} fooled of ${x.your_cards}</td></tr>`).join('')}</table>
+    <h3>Your starting risk, factor by factor</h3>
+    <table><tr><th>Factor</th><th class="n">Effect</th><th>Source</th></tr>
+    ${s.steps.map(x => `<tr><td>${esc(x.label)}</td><td class="n">${x.multiplier==null ? pct(x.value_after) : '× ' + x.multiplier}</td>
+      <td class="src">${esc(x.source)}</td></tr>`).join('')}</table>
+    <p class="src">Starting chance: ${pct(s.chance)}${s.capped ? ' (capped)' : ''}. Your curiosity rating is shown here but not
+      scored, because the study behind it (${esc(s.shown_not_scored[0].source)}) gives no effect size.</p>
+    <h3>How you did</h3>
+    <table><tr><th></th><th class="n">Part 1</th>${r.after_test ? '<th class="n">Part 2</th>' : ''}</tr>
+    ${[["Scams you marked safe","fooled_rate"],["Normal messages you marked suspicious","false_alarm_rate"],
+       ["Answers correct","accuracy"],["Average confidence","mean_confidence"],
+       ["Scams from familiar senders you marked safe","fooled_familiar"],["Scams from unknown senders you marked safe","fooled_unknown"]]
+      .map(([l,k]) => `<tr><td>${l}</td><td class="n">${pct(r.before_test[k])}</td>${r.after_test ? `<td class="n">${pct(r.after_test[k])}</td>` : ''}</tr>`).join('')}
+    </table>
+    <h3>Suggested next step</h3>
+    <p><b>${esc(r.training.label)}</b></p><p class="muted">${esc(r.training.rule)}</p>
+    <p class="src">Every number above traces to a study listed on the <a href="/evidence" target="_blank">evidence page</a>.
+      <a href="/audit?sid=${sid}" target="_blank">See every step behind this report.</a></p>`;
+}
+
+async function feedback(){
+  const r = await api('/api/study/report?view=feedback&sid=' + sid);
+  let body;
+  if(r.group === 'control') body = `<p>Thank you. Part 1 is done.</p>`;
+  else if(r.group === 'feedback') body = `<h3>Your result so far</h3><div class="level ${r.level}">${r.level} risk</div>
+    <h3>The tactics most likely to work on you</h3>${r.weak_spots.map(w => `<span class="pill"><b>${esc(NAMES[w.technique]||w.technique)}</b></span>`).join('')}
+    <h3>Suggested next step</h3><p><b>${esc(r.training.label)}</b></p>`;
+  else body = reportHtml(r);
+  app.innerHTML = `<div class="box"><h2>Halfway there</h2>${body}
+    <div class="row"><button id="go">Continue to part 2</button></div></div>`;
+  document.getElementById('go').onclick = async () => { await api('/api/study/continue', {sid}); intro('post'); };
+}
+
+async function final(){
+  const r = await api('/api/study/report?view=final&sid=' + sid);
+  app.innerHTML = `<div class="box"><h2>Your personal report</h2>${reportHtml(r)}
+    <div class="row"><button id="go">Finish the study</button></div><div class="err" id="err"></div></div>`;
+  document.getElementById('go').onclick = async () => {
+    try{
+      const f = await api('/api/study/finish', {sid});
+      if(f.completion_url) location.href = f.completion_url;
+      else document.getElementById('err').textContent = 'Thank you, you are done. You can close this page.';
+    }catch(e){ document.getElementById('err').textContent = e.message; }
+  };
+}
+consent();
+</script>
+</body>
+</html>

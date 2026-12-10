@@ -1,0 +1,239 @@
+{
+  "_about": "Every number the study uses. Each entry names its source, sample and study type. Entries with used_in_score false are shown for transparency but do not change any number. Entries of kind 'assumption' are our own choices, labeled so they can be tested and replaced.",
+  "parameters": [
+    {
+      "id": "base_rate",
+      "label": "Chance an ordinary person falls for an ordinary phishing message",
+      "kind": "base_rate",
+      "value": 0.21,
+      "source": "Sommestad and Karlzen (2019)",
+      "sample": "Meta analysis of 48 papers describing field experiments",
+      "study_type": "Meta analysis",
+      "used_in_score": true
+    },
+    {
+      "id": "rr_personalization",
+      "label": "Message adapted to the recipient (possible when a lot of their information is public)",
+      "kind": "relative_risk",
+      "value": 1.5,
+      "applies_when": "profile.public_info == 'high'",
+      "source": "Sommestad and Karlzen (2019)",
+      "sample": "Meta analysis of 48 field experiment papers",
+      "study_type": "Meta analysis",
+      "used_in_score": true
+    },
+    {
+      "id": "rr_tactic",
+      "label": "Message uses an established persuasion tactic",
+      "kind": "relative_risk",
+      "value": 2.6,
+      "applies_when": "technique is one Wright et al. (2014) found effective",
+      "source": "Sommestad and Karlzen (2019)",
+      "sample": "Meta analysis of 48 field experiment papers",
+      "study_type": "Meta analysis",
+      "used_in_score": true
+    },
+    {
+      "id": "rr_training",
+      "label": "Person has had training that changed behavior in field studies (embedded, game based or mindfulness)",
+      "kind": "relative_risk",
+      "value": 0.4,
+      "applies_when": "profile.training in ['embedded', 'game', 'mindfulness']",
+      "source": "Sommestad and Karlzen (2019); training types from Kumaraguru et al. (2010), Silic and Lowry (2020), Jensen et al. (2017)",
+      "sample": "Meta analysis of 48 field experiment papers",
+      "study_type": "Meta analysis",
+      "used_in_score": true
+    },
+    {
+      "id": "rr_email_training",
+      "label": "Person has had only emailed or annual awareness training",
+      "kind": "relative_risk",
+      "value": 1.0,
+      "applies_when": "profile.training == 'email_or_annual'",
+      "source": "Silic and Lowry (2020): email training did no better than no training",
+      "sample": "6 month field study, 420 employees",
+      "study_type": "Field study",
+      "used_in_score": true
+    },
+    {
+      "id": "rr_warning_tool",
+      "label": "Person uses a browser or email tool that warns about phishing",
+      "kind": "relative_risk",
+      "value": 0.3,
+      "applies_when": "profile.warning_tool == 'yes'",
+      "source": "Sommestad and Karlzen (2019)",
+      "sample": "Meta analysis of 48 field experiment papers",
+      "study_type": "Meta analysis",
+      "used_in_score": true
+    },
+    {
+      "id": "familiar_sender",
+      "label": "Message appears to come from someone the person knows",
+      "kind": "comparison",
+      "value": {
+        "familiar": 0.72,
+        "unknown": 0.16
+      },
+      "source": "Jagatic et al. (2005)",
+      "sample": "Indiana University field study; 487 students got a message spoofed from a friend, 94 from an unknown sender",
+      "study_type": "Field experiment",
+      "used_in_score": false,
+      "note": "Used to label scenario cards and to report how a person did on familiar versus unknown senders. Not multiplied into the risk score, because it describes the message, not the person."
+    },
+    {
+      "id": "effective_techniques",
+      "label": "Persuasion techniques that increased responses in a field experiment",
+      "kind": "direction",
+      "value": {
+        "effective": [
+          "liking",
+          "social_proof",
+          "scarcity",
+          "reciprocity"
+        ],
+        "not_effective": [
+          "authority",
+          "consistency"
+        ]
+      },
+      "source": "Wright et al. (2014)",
+      "sample": "Field experiment testing Cialdini's six influence techniques",
+      "study_type": "Field experiment",
+      "used_in_score": true,
+      "note": "Decides which techniques get the tactic relative risk in their starting estimate."
+    },
+    {
+      "id": "industry_shift",
+      "label": "Techniques work differently by industry",
+      "kind": "direction",
+      "value": {
+        "finance": [
+          "social_proof",
+          "reciprocity",
+          "authority"
+        ],
+        "other": [
+          "liking"
+        ]
+      },
+      "source": "Tian et al. (2018)",
+      "sample": "Quasi experiment, 10,967 people at 30 finance and 15 non finance organizations",
+      "study_type": "Quasi experiment",
+      "used_in_score": true,
+      "note": "Direction only: the paper gives no single multiplier we can reuse. The size of the shift is our assumption (see industry_shift_size)."
+    },
+    {
+      "id": "share_with_tactic",
+      "label": "Share of messages in the field studies that used an established persuasion tactic",
+      "kind": "assumption",
+      "value": 0.5,
+      "source": "Our assumption. Needed to split the 21% field average into messages with and without a tactic, so the tactic risk is not counted twice.",
+      "sample": "None",
+      "study_type": "Assumption",
+      "used_in_score": true
+    },
+    {
+      "id": "industry_shift_size",
+      "label": "How much the industry finding shifts a technique's starting estimate",
+      "kind": "assumption",
+      "value": 1.25,
+      "source": "Our assumption. To be replaced by data from this study.",
+      "sample": "None",
+      "study_type": "Assumption",
+      "used_in_score": true
+    },
+    {
+      "id": "prior_strength",
+      "label": "How strongly the starting estimates resist change (in imagined answers)",
+      "kind": "assumption",
+      "value": 4,
+      "source": "Our assumption. A small value lets each person's own answers matter quickly.",
+      "sample": "None",
+      "study_type": "Assumption",
+      "used_in_score": true
+    },
+    {
+      "id": "population_weight_cap",
+      "label": "Most weight the answers of all past participants can carry in a new person's starting estimate (in imagined answers)",
+      "kind": "assumption",
+      "value": 20,
+      "source": "Our assumption. Keeps one person's own answers visible even after many participants.",
+      "sample": "None",
+      "study_type": "Assumption",
+      "used_in_score": true
+    },
+    {
+      "id": "probability_cap",
+      "label": "Highest chance any estimate is allowed to reach",
+      "kind": "assumption",
+      "value": 0.9,
+      "source": "Our assumption. Multiplying published risks can pass 100%, because the studies were not designed to be combined.",
+      "sample": "None",
+      "study_type": "Assumption",
+      "used_in_score": true
+    },
+    {
+      "id": "risk_levels",
+      "label": "Cut points for calling an estimated chance low, moderate or high",
+      "kind": "assumption",
+      "value": {
+        "low_below": 0.25,
+        "high_from": 0.45
+      },
+      "source": "Our assumption. Chosen around the 21% field average so that 'low' means near or below average.",
+      "sample": "None",
+      "study_type": "Assumption",
+      "used_in_score": true
+    },
+    {
+      "id": "curiosity",
+      "label": "Curious people and risk takers are more susceptible",
+      "kind": "direction",
+      "value": "higher self rating means higher risk",
+      "source": "Moody et al. (2017)",
+      "sample": "Delphi study and regression",
+      "study_type": "Survey",
+      "used_in_score": false,
+      "note": "No effect size we can reuse, so it is shown in the report but does not change any number."
+    },
+    {
+      "id": "overconfidence",
+      "label": "Confidence predicts accuracy poorly",
+      "kind": "direction",
+      "value": "measured as mean confidence minus mean accuracy",
+      "source": "Wang et al. (2016)",
+      "sample": "Survey experiment, 600 participants",
+      "study_type": "Survey experiment",
+      "used_in_score": false,
+      "note": "Used as an outcome measure in the report, not as an input."
+    },
+    {
+      "id": "priming",
+      "label": "People who know they are being tested spot phishing better",
+      "kind": "direction",
+      "value": "results in this study overstate real world skill",
+      "source": "Parsons et al. (2015)",
+      "sample": "Role play experiment, 117 participants",
+      "study_type": "Experiment",
+      "used_in_score": false,
+      "note": "Why we compare groups with each other instead of treating scores as real world rates."
+    }
+  ],
+  "trainings": [
+    {
+      "id": "embedded",
+      "label": "Short training shown right after a mistake",
+      "source": "Kumaraguru et al. (2010)"
+    },
+    {
+      "id": "game",
+      "label": "Game based security training",
+      "source": "Silic and Lowry (2020); Kumaraguru et al. (2010)"
+    },
+    {
+      "id": "mindfulness",
+      "label": "Mindfulness training: slow down and check the context of each message",
+      "source": "Jensen et al. (2017)"
+    }
+  ]
+}
