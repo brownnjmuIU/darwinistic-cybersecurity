@@ -22,8 +22,11 @@ from sqlalchemy import (Boolean, Column, DateTime, Integer, MetaData, String,
                         Table, Text, create_engine, func, insert, select, update)
 
 _url = os.getenv("DATABASE_URL", "sqlite:///study.db")
-if _url.startswith("postgres://"):  # some providers still give the old scheme
-    _url = "postgresql://" + _url[len("postgres://"):]
+# Render gives postgresql://... (or the older postgres://...). Name the driver
+# explicitly, because newer SQLAlchemy versions default to a different one.
+for prefix in ("postgres://", "postgresql://"):
+    if _url.startswith(prefix):
+        _url = "postgresql+psycopg2://" + _url[len(prefix):]
 engine = create_engine(_url, pool_pre_ping=True, future=True)
 meta = MetaData()
 
